@@ -1,0 +1,12 @@
+{
+    "mode": "client",
+    "expectedClientCount": 2,
+    "videoFileName": "video.mp4",
+    "audioEnabled": true,
+    "syncIntervalSeconds": 1.0,
+    "driftCorrectionEnabled": true,
+    "rateAdjustThresholdMs": 40.0,
+    "seekThresholdMs": 150.0,
+    "rateAdjustAmount": 0.03,
+    "driftLogIntervalSeconds": 5.0
+}

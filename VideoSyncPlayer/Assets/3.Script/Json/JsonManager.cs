@@ -53,18 +53,49 @@ public class TcpJson
     public bool appendOutgoingLineEnding = true;
 }
 
+// 영상 동기 재생 설정 (video.json).
+// 서버/클라이언트 공통으로 같은 파일을 쓰되 mode 만 PC 별로 다르게 둔다.
+[Serializable]
+public class VideoSyncJson
+{
+    // "server" 또는 "client". 서버는 tcp.json 의 port 로 대기하고, 클라이언트는 host:port 로 접속한다.
+    public string mode = "client";
+    // 서버가 재생을 시작하기 전에 기다릴 클라이언트 수 (서버 자신 제외).
+    public int expectedClientCount = 2;
+    // StreamingAssets 기준 영상 파일 경로.
+    public string videoFileName = "video.mp4";
+    // 이 PC 에서 오디오를 낼지 여부. 벽 전체에서 한 대만 켜두는 것을 권장.
+    public bool audioEnabled = true;
+    // 서버가 SYNC 메시지를 보내는 간격(초).
+    public float syncIntervalSeconds = 1f;
+    // 클라이언트가 서버 시각에 맞춰 스스로 보정할지 여부. 끄면 오차만 로그로 남긴다.
+    public bool driftCorrectionEnabled = true;
+    // 이 값(ms) 이상 벌어지면 재생 속도를 살짝 조절해 따라붙는다.
+    public float rateAdjustThresholdMs = 40f;
+    // 이 값(ms) 이상 벌어지면 Seek 로 바로 맞춘다.
+    public float seekThresholdMs = 150f;
+    // 속도 보정 폭. 0.03 이면 0.97~1.03 배속 사이에서 조절.
+    public float rateAdjustAmount = 0.03f;
+    // 오차를 로그로 남기는 간격(초). 0 이하이면 남기지 않음.
+    public float driftLogIntervalSeconds = 5f;
+
+    public bool IsServer => string.Equals(mode, "server", StringComparison.OrdinalIgnoreCase);
+}
+
 public class JsonManager : MonoBehaviour
 {
     public static JsonManager instance;
     public GameSettingData gameSettingData = new GameSettingData();
     public PortJson portJson = new PortJson();
     public TcpJson tcpJson = new TcpJson();
+    public VideoSyncJson videoSyncJson = new VideoSyncJson();
     public GameDynamicData gameDynamicData = new GameDynamicData();
 
     private string gameDataPath;
     private string gameDynamicDataPath;
     private string portPath;
     private string tcpPath;
+    private string videoSyncPath;
 
     public string GameDataPath => gameDataPath;
 
@@ -84,6 +115,7 @@ public class JsonManager : MonoBehaviour
 
         portPath = Path.Combine(Application.streamingAssetsPath, "port.json");
         tcpPath = Path.Combine(Application.streamingAssetsPath, "tcp.json");
+        videoSyncPath = Path.Combine(Application.streamingAssetsPath, "video.json");
         gameDynamicDataPath = Path.Combine(Application.streamingAssetsPath, "Setting.json");
         gameDataPath = Path.Combine(Application.persistentDataPath, "gameSettingData.json");
 
@@ -91,11 +123,13 @@ public class JsonManager : MonoBehaviour
         gameDynamicData ??= new GameDynamicData();
         portJson ??= new PortJson();
         tcpJson ??= new TcpJson();
+        videoSyncJson ??= new VideoSyncJson();
 
         gameSettingData = LoadData(gameDataPath, gameSettingData);
         gameDynamicData = LoadData(gameDynamicDataPath, gameDynamicData);
         portJson = LoadData(portPath, portJson);
         tcpJson = LoadData(tcpPath, tcpJson);
+        videoSyncJson = LoadData(videoSyncPath, videoSyncJson);
     }
 
     // 현재 게임 설정 데이터를 gameSettingData.json 파일에 저장합니다.

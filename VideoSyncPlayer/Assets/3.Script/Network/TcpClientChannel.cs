@@ -106,7 +106,7 @@ public class TcpClientChannel
         {
             try
             {
-                tcpClient = new TcpClient();
+                tcpClient = new TcpClient { NoDelay = true }; // 짧은 제어 메시지 위주라 Nagle 을 끈다
                 Debug.Log($"[TCP] 접속 시도 {Host}:{Port}");
                 await tcpClient.ConnectAsync(Host, Port);
 
