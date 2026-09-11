@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using RenderHeads.Media.AVProVideo;
 using UnityEngine;
@@ -23,6 +24,8 @@ public class SyncVideoPlayer : MonoBehaviour
 
     public bool IsReady { get; private set; }
     public string LoadedFileName { get; private set; }
+    // 마지막으로 Load 에 넘긴 폴더 (StreamingAssets 기준). 같은 폴더면 다시 열지 않기 위한 비교용.
+    public string LoadedFolder { get; private set; }
     public float CurrentRate { get; private set; } = 1f;
     public MediaPlayer MediaPlayer => mediaPlayer;
 
@@ -62,6 +65,15 @@ public class SyncVideoPlayer : MonoBehaviour
         mediaPlayer.AutoOpen = false;
         mediaPlayer.AutoStart = false;
         mediaPlayer.Events.AddListener(OnMediaPlayerEvent);
+
+        // 영상이 없거나 바뀌는 동안 AVPro 아이콘/흰 화면 대신 검정을 보여준다.
+        foreach (var display in FindObjectsOfType<DisplayUGUI>(true))
+        {
+            if (display.Player != mediaPlayer) continue;
+            display.NoDefaultDisplay = false;
+            display.DisplayInEditor = false;
+            display.DefaultTexture = Texture2D.blackTexture;
+        }
     }
 
     private void OnDestroy()
@@ -98,6 +110,7 @@ public class SyncVideoPlayer : MonoBehaviour
 
         IsReady = false;
         LoadedFileName = relativePath;
+        LoadedFolder = folder;
         CurrentRate = 1f;
 
         mediaPlayer.Loop = true;
@@ -112,6 +125,34 @@ public class SyncVideoPlayer : MonoBehaviour
             return false;
         }
         return true;
+    }
+
+    // StreamingAssets/<root> 아래의 하위 폴더 이름 목록 (이름순, 숫자는 숫자 크기순).
+    public static List<string> ListSubFolders(string root)
+    {
+        var result = new List<string>();
+        string rootFull = Path.Combine(Application.streamingAssetsPath, (root ?? string.Empty).Trim().Trim('/', '\\'));
+        if (!Directory.Exists(rootFull))
+            return result;
+
+        foreach (string dir in Directory.GetDirectories(rootFull))
+        {
+            string name = Path.GetFileName(dir);
+            if (!name.StartsWith("."))
+                result.Add(name);
+        }
+
+        // "1","2","10" 처럼 숫자 폴더는 숫자 순서로, 나머지는 이름순으로.
+        result.Sort((a, b) =>
+        {
+            bool na = int.TryParse(a, out int ia);
+            bool nb = int.TryParse(b, out int ib);
+            if (na && nb) return ia.CompareTo(ib);
+            if (na) return -1;
+            if (nb) return 1;
+            return string.Compare(a, b, StringComparison.OrdinalIgnoreCase);
+        });
+        return result;
     }
 
     // StreamingAssets 기준 상대 경로를 돌려준다. 못 찾으면 null 과 함께 이유를 error 로 알려준다.
@@ -277,6 +318,35 @@ public class SyncVideoPlayer : MonoBehaviour
         }
 
         return driftMs;
+    }
+
+    // 화면 표시 진단 문자열 (텍스처/캔버스/재질 상태). 재생은 되는데 화면에 안 나올 때 원인을 좁히는 용도.
+    public string GetDisplayDiagnostics()
+    {
+        var sb = new System.Text.StringBuilder();
+        sb.Append($"ready={IsReady} playing={IsPlaying} time={CurrentTime:F2} dur={Duration:F2} rate={CurrentRate:F2}");
+        if (mediaPlayer != null)
+        {
+            var tp = mediaPlayer.TextureProducer;
+            Texture tex = tp != null ? tp.GetTexture() : null;
+            sb.Append($" | producer={(tp != null)} tex={(tex != null ? $"{tex.width}x{tex.height}" : "null")}");
+            sb.Append($" muted={mediaPlayer.AudioMuted} vol={mediaPlayer.AudioVolume:F2}");
+        }
+
+        var displays = FindObjectsOfType<DisplayUGUI>(true);
+        sb.Append($" | displays={displays.Length}");
+        foreach (var d in displays)
+        {
+            var canvas = d.canvas;
+            var rt = d.rectTransform;
+            sb.Append($" [{d.name}: mine={(d.Player == mediaPlayer)} active={d.isActiveAndEnabled} valid={d.HasValidTexture()}");
+            sb.Append($" main={(d.mainTexture != null ? d.mainTexture.name + " " + d.mainTexture.width + "x" + d.mainTexture.height : "null")}");
+            sb.Append($" rect={rt.rect.width:F0}x{rt.rect.height:F0} scale={rt.lossyScale.x:F2}");
+            sb.Append($" mat={(d.material != null ? d.material.shader.name : "null")} color={d.color}");
+            sb.Append($" canvas={(canvas != null ? $"{canvas.renderMode}/order{canvas.sortingOrder}/sf{canvas.scaleFactor:F2}/en{canvas.enabled}" : "null")}");
+            sb.Append($" cull={d.canvasRenderer.cull} alpha={d.canvasRenderer.GetAlpha():F2}]");
+        }
+        return sb.ToString();
     }
 
     // 학습된 선행량을 더해 Seek 하고, 안정화 후 오차를 보고 선행량을 다시 학습하도록 표시한다.

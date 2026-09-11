@@ -73,3 +73,17 @@ crashlytics-build.properties
 # Temporary auto-generated Android Assets
 /[Aa]ssets/[Ss]treamingAssets/aa.meta
 /[Aa]ssets/[Ss]treamingAssets/aa/*
+
+# 전시용 영상 원본은 용량이 커서 git 에 올리지 않는다 (각 PC 에 수동 복사)
+/[Aa]ssets/StreamingAssets/video/**/*.mp4
+/[Aa]ssets/StreamingAssets/video/**/*.mov
+/[Aa]ssets/StreamingAssets/video/**/*.mkv
+/[Aa]ssets/StreamingAssets/video/**/*.webm
+/[Aa]ssets/StreamingAssets/video/**/*.avi
+/[Aa]ssets/StreamingAssets/video/**/*.m4v
+/[Aa]ssets/StreamingAssets/video/**/*.mp4.meta
+/[Aa]ssets/StreamingAssets/video/**/*.mov.meta
+/[Aa]ssets/StreamingAssets/video/**/*.mkv.meta
+/[Aa]ssets/StreamingAssets/video/**/*.webm.meta
+/[Aa]ssets/StreamingAssets/video/**/*.avi.meta
+/[Aa]ssets/StreamingAssets/video/**/*.m4v.meta

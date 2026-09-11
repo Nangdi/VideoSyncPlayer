@@ -1,7 +1,8 @@
 {
-    "mode": "client",
+    "mode": "server",
     "expectedClientCount": 2,
     "videoFolder": "video",
+    "selectedVideo": "1",
     "videoFileName": "",
     "audioEnabled": true,
     "syncIntervalSeconds": 1.0,

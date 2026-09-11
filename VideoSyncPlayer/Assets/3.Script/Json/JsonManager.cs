@@ -62,9 +62,11 @@ public class VideoSyncJson
     public string mode = "client";
     // 서버가 재생을 시작하기 전에 기다릴 클라이언트 수 (서버 자신 제외).
     public int expectedClientCount = 2;
-    // 영상이 들어있는 폴더 (StreamingAssets 기준). 3대 모두 같은 폴더에 같은 파일을 둔다.
+    // 영상 루트 폴더 (StreamingAssets 기준). 이 아래에 1, 2, 3 ... 하위 폴더를 두고 폴더마다 영상 하나씩 넣는다.
     public string videoFolder = "video";
-    // 재생할 파일명. 비워두면 videoFolder 안의 첫 번째 영상 파일(이름순)을 자동으로 사용한다.
+    // 이 PC 가 재생할 하위 폴더 이름 (예: "1"). PC 마다 다르게 두며 설정창(ESC)에서 바꿀 수 있다.
+    public string selectedVideo = "1";
+    // 하위 폴더 안에서 재생할 파일명. 비워두면 폴더 안의 첫 번째 영상 파일(이름순)을 자동으로 사용한다.
     public string videoFileName = "";
     // 이 PC 에서 오디오를 낼지 여부. 벽 전체에서 한 대만 켜두는 것을 권장.
     public bool audioEnabled = true;
@@ -138,6 +140,12 @@ public class JsonManager : MonoBehaviour
     public void SaveGameSettingData()
     {
         SaveData(gameSettingData, gameDataPath);
+    }
+
+    // 영상 동기 설정(선택된 영상 등)을 video.json 에 저장합니다.
+    public void SaveVideoSyncData()
+    {
+        SaveData(videoSyncJson, videoSyncPath);
     }
 
     // 지정한 경로에 JSON 파일을 생성하거나 덮어씁니다.
