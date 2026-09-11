@@ -1,7 +1,8 @@
 {
     "mode": "client",
     "expectedClientCount": 2,
-    "videoFileName": "video.mp4",
+    "videoFolder": "video",
+    "videoFileName": "",
     "audioEnabled": true,
     "syncIntervalSeconds": 1.0,
     "driftCorrectionEnabled": true,

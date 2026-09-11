@@ -76,10 +76,10 @@ public class VideoSyncController : MonoBehaviour
         else
             SetupClient();
 
-        Debug.Log($"[Sync] 역할={(IsServer ? "SERVER" : "CLIENT")} file={cfg.videoFileName} " +
+        Debug.Log($"[Sync] 역할={(IsServer ? "SERVER" : "CLIENT")} folder={cfg.videoFolder} file={(string.IsNullOrEmpty(cfg.videoFileName) ? "(auto)" : cfg.videoFileName)} " +
                   $"clients={cfg.expectedClientCount} correction={cfg.driftCorrectionEnabled}");
 
-        player.Load(cfg.videoFileName, cfg.audioEnabled);
+        player.Load(cfg.videoFolder, cfg.videoFileName, cfg.audioEnabled);
     }
 
     private void OnDestroy()

@@ -62,8 +62,10 @@ public class VideoSyncJson
     public string mode = "client";
     // 서버가 재생을 시작하기 전에 기다릴 클라이언트 수 (서버 자신 제외).
     public int expectedClientCount = 2;
-    // StreamingAssets 기준 영상 파일 경로.
-    public string videoFileName = "video.mp4";
+    // 영상이 들어있는 폴더 (StreamingAssets 기준). 3대 모두 같은 폴더에 같은 파일을 둔다.
+    public string videoFolder = "video";
+    // 재생할 파일명. 비워두면 videoFolder 안의 첫 번째 영상 파일(이름순)을 자동으로 사용한다.
+    public string videoFileName = "";
     // 이 PC 에서 오디오를 낼지 여부. 벽 전체에서 한 대만 켜두는 것을 권장.
     public bool audioEnabled = true;
     // 서버가 SYNC 메시지를 보내는 간격(초).

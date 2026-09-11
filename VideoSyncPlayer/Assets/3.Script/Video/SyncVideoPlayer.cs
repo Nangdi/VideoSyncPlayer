@@ -78,37 +78,86 @@ public class SyncVideoPlayer : MonoBehaviour
         rateAdjustAmount = Mathf.Clamp(cfg.rateAdjustAmount, 0f, 0.5f);
     }
 
-    // StreamingAssets 기준 경로의 영상을 열고 첫 프레임에서 대기한다.
-    public bool Load(string fileName, bool audioEnabled)
+    // AVPro 가 열 수 있는 대표 확장자. 폴더에서 자동 선택할 때만 쓴다.
+    private static readonly string[] VideoExtensions = { ".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v" };
+
+    // StreamingAssets/<folder>/<fileName> 영상을 열고 첫 프레임에서 대기한다.
+    // fileName 이 비어 있으면 폴더 안의 첫 번째 영상 파일(이름순)을 사용한다.
+    public bool Load(string folder, string fileName, bool audioEnabled)
     {
         if (mediaPlayer == null)
             return false;
 
-        string fullPath = Path.Combine(Application.streamingAssetsPath, fileName ?? string.Empty);
-        if (string.IsNullOrEmpty(fileName) || !File.Exists(fullPath))
+        string relativePath = ResolveVideoPath(folder, fileName, out string error);
+        if (relativePath == null)
         {
-            string msg = $"영상 파일이 없습니다: {fullPath}";
-            Debug.LogError($"[Video] {msg}", this);
-            Error?.Invoke(msg);
+            Debug.LogError($"[Video] {error}", this);
+            Error?.Invoke(error);
             return false;
         }
 
         IsReady = false;
-        LoadedFileName = fileName;
+        LoadedFileName = relativePath;
         CurrentRate = 1f;
 
         mediaPlayer.Loop = true;
         mediaPlayer.AudioMuted = !audioEnabled;
 
-        Debug.Log($"[Video] 열기 {fullPath} (audio={(audioEnabled ? "on" : "mute")})");
-        if (!mediaPlayer.OpenMedia(MediaPathType.RelativeToStreamingAssetsFolder, fileName, autoPlay: false))
+        Debug.Log($"[Video] 열기 StreamingAssets/{relativePath} (audio={(audioEnabled ? "on" : "mute")})");
+        if (!mediaPlayer.OpenMedia(MediaPathType.RelativeToStreamingAssetsFolder, relativePath, autoPlay: false))
         {
-            string msg = $"영상 열기 실패: {fileName}";
+            string msg = $"영상 열기 실패: {relativePath}";
             Debug.LogError($"[Video] {msg}", this);
             Error?.Invoke(msg);
             return false;
         }
         return true;
+    }
+
+    // StreamingAssets 기준 상대 경로를 돌려준다. 못 찾으면 null 과 함께 이유를 error 로 알려준다.
+    private static string ResolveVideoPath(string folder, string fileName, out string error)
+    {
+        error = null;
+        folder = (folder ?? string.Empty).Trim().Trim('/', '\\');
+        string folderFull = string.IsNullOrEmpty(folder)
+            ? Application.streamingAssetsPath
+            : Path.Combine(Application.streamingAssetsPath, folder);
+
+        if (!Directory.Exists(folderFull))
+        {
+            error = $"영상 폴더가 없습니다: {folderFull}";
+            return null;
+        }
+
+        // 파일명이 지정돼 있으면 그 파일을 그대로 쓴다.
+        if (!string.IsNullOrWhiteSpace(fileName))
+        {
+            string full = Path.Combine(folderFull, fileName.Trim());
+            if (!File.Exists(full))
+            {
+                error = $"영상 파일이 없습니다: {full}";
+                return null;
+            }
+            return string.IsNullOrEmpty(folder) ? fileName.Trim() : folder + "/" + fileName.Trim();
+        }
+
+        // 비어 있으면 폴더 안의 영상 파일 중 이름순 첫 번째.
+        string[] files = Directory.GetFiles(folderFull);
+        Array.Sort(files, StringComparer.OrdinalIgnoreCase);
+        foreach (string f in files)
+        {
+            string ext = Path.GetExtension(f).ToLowerInvariant();
+            if (Array.IndexOf(VideoExtensions, ext) < 0)
+                continue;
+
+            string name = Path.GetFileName(f);
+            if (files.Length > 1)
+                Debug.Log($"[Video] 폴더에서 자동 선택: {name}");
+            return string.IsNullOrEmpty(folder) ? name : folder + "/" + name;
+        }
+
+        error = $"영상 폴더에 재생할 파일이 없습니다 ({string.Join(", ", VideoExtensions)}): {folderFull}";
+        return null;
     }
 
     // 지정 시각(초)부터 재생. 0 이면 처음부터.
