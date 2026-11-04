@@ -1,0 +1,13 @@
+{
+    "screenWidth": 3840,
+    "screenHeight": 2160,
+    "fullScreen": true,
+    "videoX": 0,
+    "videoY": 0,
+    "videoWidth": 3268,
+    "videoHeight": 1724,
+    "linkAspect": false,
+    "videoFolder": "led",
+    "videoFileName": "",
+    "audioEnabled": true
+}

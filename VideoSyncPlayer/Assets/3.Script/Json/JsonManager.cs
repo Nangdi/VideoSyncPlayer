@@ -86,6 +86,27 @@ public class VideoSyncJson
     public bool IsServer => string.Equals(mode, "server", StringComparison.OrdinalIgnoreCase);
 }
 
+// LED 디스플레이 단독 재생 설정 (led.json). LedScene 의 설정창(ESC)에서 바꿀 수 있다.
+[Serializable]
+public class LedJson
+{
+    // 출력 해상도
+    public int screenWidth = 3840;
+    public int screenHeight = 2160;
+    public bool fullScreen = true;
+    // 영상 영역 (왼쪽 위 기준, 픽셀)
+    public int videoX = 0;
+    public int videoY = 0;
+    public int videoWidth = 3268;
+    public int videoHeight = 1720;
+    // 설정창 방향키 조절 시 가로세로를 비율 유지하며 함께 바꿀지 여부
+    public bool linkAspect = false;
+    // 영상 폴더 (StreamingAssets 기준). 파일명이 비어 있으면 폴더 안의 첫 번째 영상.
+    public string videoFolder = "led";
+    public string videoFileName = "";
+    public bool audioEnabled = true;
+}
+
 public class JsonManager : MonoBehaviour
 {
     public static JsonManager instance;

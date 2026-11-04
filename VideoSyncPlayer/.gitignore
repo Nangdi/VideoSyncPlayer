@@ -87,3 +87,7 @@ crashlytics-build.properties
 /[Aa]ssets/StreamingAssets/video/**/*.webm.meta
 /[Aa]ssets/StreamingAssets/video/**/*.avi.meta
 /[Aa]ssets/StreamingAssets/video/**/*.m4v.meta
+/[Aa]ssets/StreamingAssets/led/*.mp4
+/[Aa]ssets/StreamingAssets/led/*.mp4.meta
+/[Aa]ssets/StreamingAssets/led/*.mov
+/[Aa]ssets/StreamingAssets/led/*.mov.meta
