@@ -144,8 +144,8 @@ public static class VideoSyncSceneSetup
     {
         // 항목이 늘어나므로 패널을 조금 키운다.
         var panelRect = panel as RectTransform;
-        if (panelRect != null && panelRect.sizeDelta.y < 360f)
-            panelRect.sizeDelta = new Vector2(Mathf.Max(480f, panelRect.sizeDelta.x), 360f);
+        if (panelRect != null && panelRect.sizeDelta.y < 440f)
+            panelRect.sizeDelta = new Vector2(Mathf.Max(480f, panelRect.sizeDelta.x), 440f);
 
         DefaultControls.Resources res = BuildUiResources();
 
@@ -207,14 +207,85 @@ public static class VideoSyncSceneSetup
         status.alignment = TextAnchor.UpperLeft;
         GetOrAdd<LayoutElement>(status.gameObject).minHeight = 54f;
 
-        // 순서: 기존 항목들 다음에 행 → 안내 → 상태
+        // --- 루프 재동기화: [라벨][토글] [라벨][대기 시간 입력]
+        GameObject loopRow = SetupLoopResyncRow(panel, res);
+
+        // 순서: 기존 항목들 다음에 영상 선택 → 루프 재동기화 → 상태
         row.transform.SetAsLastSibling();
+        loopRow.transform.SetAsLastSibling();
         status.transform.SetAsLastSibling();
 
         VideoSelectUI selectUi = GetOrAdd<VideoSelectUI>(row);
         SetObjectReference(selectUi, "dropdown", dropdown);
 
         return status;
+    }
+
+    private static GameObject SetupLoopResyncRow(Transform panel, DefaultControls.Resources res)
+    {
+        GameObject row = FindOrCreateChild(panel, "LoopResyncRow");
+        GetOrAdd<RectTransform>(row);
+        GetOrAdd<LayoutElement>(row).minHeight = 32f;
+        HorizontalLayoutGroup group = GetOrAdd<HorizontalLayoutGroup>(row);
+        group.spacing = 10f;
+        group.childAlignment = TextAnchor.MiddleLeft;
+        group.childControlWidth = true;
+        group.childControlHeight = true;
+        group.childForceExpandWidth = false;
+        group.childForceExpandHeight = true;
+
+        Text enableLabel = GetOrCreateRowLabel(row.transform, "EnableLabel", res);
+        enableLabel.text = "루프마다 재동기화";
+        GetOrAdd<LayoutElement>(enableLabel.gameObject).preferredWidth = 150f;
+
+        Toggle toggle = FindChildComponent<Toggle>(row.transform, "EnableToggle");
+        if (toggle == null)
+        {
+            GameObject toggleGo = DefaultControls.CreateToggle(res);
+            toggleGo.name = "EnableToggle";
+            toggleGo.transform.SetParent(row.transform, false);
+            toggle = toggleGo.GetComponent<Toggle>();
+            Transform toggleLabel = toggleGo.transform.Find("Label");
+            if (toggleLabel != null)
+                Undo.DestroyObjectImmediate(toggleLabel.gameObject);
+        }
+        GetOrAdd<LayoutElement>(toggle.gameObject).preferredWidth = 24f;
+
+        Text timeoutLabel = GetOrCreateRowLabel(row.transform, "TimeoutLabel", res);
+        timeoutLabel.text = "대기 시간(초)";
+        GetOrAdd<LayoutElement>(timeoutLabel.gameObject).preferredWidth = 110f;
+
+        InputField input = FindChildComponent<InputField>(row.transform, "TimeoutInput");
+        if (input == null)
+        {
+            GameObject inputGo = DefaultControls.CreateInputField(res);
+            inputGo.name = "TimeoutInput";
+            inputGo.transform.SetParent(row.transform, false);
+            input = inputGo.GetComponent<InputField>();
+        }
+        input.contentType = InputField.ContentType.DecimalNumber;
+        GetOrAdd<LayoutElement>(input.gameObject).flexibleWidth = 1f;
+
+        LoopResyncSettingsUI ui = GetOrAdd<LoopResyncSettingsUI>(row);
+        SetObjectReference(ui, "enabledToggle", toggle);
+        SetObjectReference(ui, "timeoutInput", input);
+        return row;
+    }
+
+    private static Text GetOrCreateRowLabel(Transform row, string name, DefaultControls.Resources res)
+    {
+        Text label = FindChildComponent<Text>(row, name);
+        if (label == null)
+        {
+            GameObject labelGo = DefaultControls.CreateText(res);
+            labelGo.name = name;
+            labelGo.transform.SetParent(row, false);
+            label = labelGo.GetComponent<Text>();
+        }
+        label.fontSize = 18;
+        label.alignment = TextAnchor.MiddleLeft;
+        label.color = Color.white;
+        return label;
     }
 
     // DefaultControls 가 쓰는 기본 UI 스프라이트 묶음.

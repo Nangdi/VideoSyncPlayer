@@ -48,6 +48,29 @@ public class SyncVideoPlayer : MonoBehaviour
     private bool learnSeekLead;
     private const double MaxSeekLeadSeconds = 1.0;
 
+    // 끝에서 멈춰 첫 프레임으로 돌아가는 동작(루프 재동기화용)의 진행 상태.
+    private enum EndState { None, Watching, Rewinding, AtStart }
+
+    // 재생 직후에는 이전 재생의 "끝남" 상태가 남아 있을 수 있어 잠시 종료 판정을 하지 않는다.
+    private const float FinishGuardSeconds = 1f;
+    // Seek 직후에는 IsSeeking 이 아직 false 일 수 있어 최소한 이만큼은 기다린다.
+    private const float RewindMinSeconds = 0.2f;
+    // Seek 완료 신호가 오지 않아도 이 시간이 지나면 준비된 것으로 보고 넘어간다 (전시가 멈추지 않게).
+    private const float RewindMaxSeconds = 3f;
+    // 끝 근처에서 시각이 이 시간 이상 멈춰 있으면 IsFinished 가 false 여도 끝난 것으로 본다.
+    private const double StallNearEndSeconds = 1.0;
+    private const float StallTimeoutSeconds = 1f;
+
+    private bool holdAtEnd;
+    private EndState endState = EndState.None;
+    private float playStartedAt;
+    private float rewindStartedAt;
+    private double lastObservedTime = -1.0;
+    private float lastTimeAdvanceAt;
+
+    // holdAtEnd 일 때, 영상이 끝나 첫 프레임으로 돌아가 재생 준비를 마쳤을 때.
+    public event Action ReachedStartAfterEnd;
+
     private void Awake()
     {
         if (mediaPlayer == null)
@@ -88,6 +111,70 @@ public class SyncVideoPlayer : MonoBehaviour
         rateAdjustThresholdMs = Mathf.Max(0f, cfg.rateAdjustThresholdMs);
         seekThresholdMs = Mathf.Max(rateAdjustThresholdMs, cfg.seekThresholdMs);
         rateAdjustAmount = Mathf.Clamp(cfg.rateAdjustAmount, 0f, 0.5f);
+        SetHoldAtEnd(cfg.loopResyncEnabled);
+    }
+
+    // true 면 자체 루프를 끄고, 영상이 끝나면 첫 프레임으로 돌아가 PlayFrom(0) 을 기다린다.
+    // false 면 플레이어가 각자 루프 재생한다.
+    public void SetHoldAtEnd(bool hold)
+    {
+        holdAtEnd = hold;
+        if (mediaPlayer != null)
+            mediaPlayer.Loop = !hold;
+        endState = hold && IsPlaying ? EndState.Watching : EndState.None;
+    }
+
+    private void Update()
+    {
+        if (!holdAtEnd || Control == null || !IsReady)
+            return;
+
+        if (endState == EndState.Watching)
+        {
+            if (HasReachedEnd())
+                BeginRewind();
+        }
+        else if (endState == EndState.Rewinding)
+        {
+            float elapsed = Time.unscaledTime - rewindStartedAt;
+            if (elapsed >= RewindMinSeconds && (!IsSeeking || elapsed >= RewindMaxSeconds))
+            {
+                endState = EndState.AtStart;
+                Debug.Log($"[Video] 첫 프레임 준비 완료 ({elapsed * 1000f:F0}ms, seeking={IsSeeking})");
+                ReachedStartAfterEnd?.Invoke();
+            }
+        }
+    }
+
+    private bool HasReachedEnd()
+    {
+        float now = Time.unscaledTime;
+        double time = CurrentTime;
+        if (Math.Abs(time - lastObservedTime) > 0.0001)
+        {
+            lastObservedTime = time;
+            lastTimeAdvanceAt = now;
+        }
+
+        if (now - playStartedAt < FinishGuardSeconds)
+            return false;
+        if (Control.IsFinished())
+            return true;
+
+        // 종료 신호를 놓쳐 마지막 프레임에 영원히 멈춰 있는 일을 막는다.
+        double duration = Duration;
+        return duration > 0.0 && duration - time < StallNearEndSeconds && now - lastTimeAdvanceAt > StallTimeoutSeconds;
+    }
+
+    private void BeginRewind()
+    {
+        Debug.Log($"[Video] 영상 끝 (time={CurrentTime:F3}s) → 첫 프레임으로 이동");
+        SetRate(1f);
+        Control.Pause();
+        Control.Seek(0.0);
+        lastSeekAt = Time.unscaledTime;
+        rewindStartedAt = Time.unscaledTime;
+        endState = EndState.Rewinding;
     }
 
     // AVPro 가 열 수 있는 대표 확장자. 폴더에서 자동 선택할 때만 쓴다.
@@ -112,8 +199,9 @@ public class SyncVideoPlayer : MonoBehaviour
         LoadedFileName = relativePath;
         LoadedFolder = folder;
         CurrentRate = 1f;
+        endState = EndState.None;
 
-        mediaPlayer.Loop = true;
+        mediaPlayer.Loop = !holdAtEnd;
         mediaPlayer.AudioMuted = !audioEnabled;
 
         Debug.Log($"[Video] 열기 StreamingAssets/{relativePath} (audio={(audioEnabled ? "on" : "mute")})");
@@ -210,10 +298,16 @@ public class SyncVideoPlayer : MonoBehaviour
         SetRate(1f);
 
         double target = ClampToDuration(timeSeconds);
+        // 루프 재동기화로 이미 첫 프레임에 와 있으면(또는 가는 중이면) Seek 를 다시 걸지 않는다.
+        bool alreadyAtStart = endState == EndState.Rewinding || endState == EndState.AtStart;
+        endState = EndState.Watching;
+        playStartedAt = Time.unscaledTime;
+        lastObservedTime = -1.0;
+
         if (target <= 0.0)
         {
             // 처음부터: 모두가 같은 조건(정지 상태)에서 출발하므로 선행량 없이 0 으로.
-            if (Math.Abs(CurrentTime) > 0.001)
+            if (!alreadyAtStart && Math.Abs(CurrentTime) > 0.001)
             {
                 Control.Seek(0.0);
                 lastSeekAt = Time.unscaledTime;
@@ -232,6 +326,7 @@ public class SyncVideoPlayer : MonoBehaviour
     public void Pause()
     {
         if (Control == null) return;
+        endState = EndState.None;
         Control.Pause();
         SetRate(1f);
     }

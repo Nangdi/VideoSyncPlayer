@@ -72,8 +72,14 @@ public class VideoSyncJson
     public bool audioEnabled = true;
     // 서버가 SYNC 메시지를 보내는 간격(초).
     public float syncIntervalSeconds = 1f;
-    // 클라이언트가 서버 시각에 맞춰 스스로 보정할지 여부. 끄면 오차만 로그로 남긴다.
-    public bool driftCorrectionEnabled = true;
+    // 켜면 영상이 끝날 때마다 모든 PC 가 첫 프레임에서 기다렸다가 서버 신호로 함께 다시 시작한다.
+    // 재생 중에는 Seek·속도 보정을 하지 않고(driftCorrectionEnabled 무시) 오차만 로그로 남긴다.
+    // 끄면 각자 루프 재생하고 driftCorrectionEnabled 설정을 따른다. 모든 PC 를 같은 값으로 둔다.
+    public bool loopResyncEnabled = true;
+    // 루프 재동기화 때 서버가 준비 안 된 클라이언트를 기다리는 최대 시간(초). 넘으면 있는 PC 끼리 다시 시작한다.
+    public float loopResyncTimeoutSeconds = 5f;
+    // 클라이언트가 재생 중에 서버 시각에 맞춰 스스로 보정할지 여부. loopResyncEnabled 가 꺼져 있을 때만 쓴다.
+    public bool driftCorrectionEnabled = false;
     // 이 값(ms) 이상 벌어지면 재생 속도를 살짝 조절해 따라붙는다.
     public float rateAdjustThresholdMs = 40f;
     // 이 값(ms) 이상 벌어지면 Seek 로 바로 맞춘다.
